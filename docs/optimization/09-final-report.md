@@ -23,9 +23,9 @@
 | Refresh Token | ✅ | /auth/refresh + 轮换 + 类型/签名/状态校验（4 项测试） |
 | 退款对账 | ✅ | 后台周期任务（unknown→网关查询收敛）；FAILED 保持 unknown 禁止重复资金操作 |
 | 后台任务 | ✅ | 轻量 asyncio 周期任务（对账+幂等清理），SVC_BG_TASKS=0 可禁用 |
-| LLM | ⚠️ 部分 | infra/llm.py 抽象层 + 结构化意图识别 + 枚举校验 + MockTransport 5 项测试；**真实供应商联调 NOT_EXECUTED（无 key）**；intent_router 未切换到 LLM 路径（保持规则优先，接线为下一步） |
+| LLM | ⚠️ 部分 | 抽象层 + 结构化意图识别 + **intent_router 已接线**（规则优先/置信度阈值/安全降级）+ 8 项测试；**真实供应商联调 NOT_EXECUTED（无 key）** |
 | Tool Calling | NOT_STARTED | MCP 权限/审计/超时已具备；LLM 侧工具选择待 LLM 接入后 |
-| RAG | NOT_STARTED | 见 04（未编写，排期） |
+| RAG | ⚠️ 基础设施就绪 | HybridRetriever（关键词+sqlite-vec 向量+RRF 融合）+ EmbeddingProvider 可插拔 + 降级标注测试；端到端向量问答需真实 embedding（NOT_EXECUTED） |
 | 支付网关抽象 | ✅ 已具备 | PaymentGateway 接口 + Mock + 对账查询；真实沙箱 NOT_EXECUTED（无账号，BLOCKED） |
 | 监控/日志 | ✅ 已具备 | 见 07 |
 | 压测 | NOT_EXECUTED | 待专用环境 |
