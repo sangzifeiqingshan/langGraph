@@ -21,4 +21,5 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
   CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz')"
 ENTRYPOINT ["./docker-entrypoint.sh"]
-CMD ["uvicorn", "smartsvc.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+# run_server.py：统一启动入口（Linux 默认 selector loop，行为一致）
+CMD ["python", "run_server.py"]

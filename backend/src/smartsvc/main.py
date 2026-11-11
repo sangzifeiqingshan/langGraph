@@ -1,10 +1,17 @@
 """FastAPI 应用入口。"""
 from __future__ import annotations
 
+import asyncio
 import os
+import sys
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
+
+# 必须在事件循环创建之前设置：Windows 的默认 ProactorEventLoop 与 psycopg
+# async（PG Checkpointer）不兼容，切到 Selector（Linux 容器不受影响）
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -29,7 +36,14 @@ async def lifespan(app: FastAPI):
 
             async with session_scope() as sess:
                 await seed(sess)
-    yield
+    # 后台任务：退款对账 + 幂等清理（SVC_BG_TASKS=0 禁用，测试环境避免干扰）
+    from smartsvc.infra.tasks import start_background_tasks, stop_background_tasks
+
+    bg = await start_background_tasks()
+    try:
+        yield
+    finally:
+        await stop_background_tasks(bg)
 
 
 def create_app() -> FastAPI:

@@ -45,7 +45,7 @@ if errorlevel 1 (
 )
 
 echo [4/4] 启动服务 (单进程: API + 前端静态页)...
-start "SmartService-8100" cmd /k ".venv\Scripts\python.exe -m uvicorn smartsvc.main:app --port 8100"
+start "SmartService-8100" cmd /k ".venv\Scripts\python.exe run_server.py"
 
 timeout /t 4 /nobreak >nul
 echo.
