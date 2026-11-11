@@ -22,18 +22,58 @@ async def bootstrap(state: ServiceState) -> dict:
     return {} if already else {"degraded": ["llm_unavailable"]}
 
 
+INTENT_ROUTE_MAP = {
+    "aftersales_request": "aftersales",
+    "order_query": "order",
+    "logistics_query": "order",
+    "refund_inquiry": "order",
+}
+
+LLM_ROUTE_HYSTERESIS = 0.75   # LLM 置信度阈值：低于此值不采信 LLM 路由
+
+
 async def intent_router(state: ServiceState) -> dict:
-    """规则优先的意图识别（03 §4.2）；未命中落 fallback。"""
+    """意图识别：规则优先（零成本、确定性）；LLM 增强路径仅做覆盖判断。
+
+    策略：
+    1. 规则命中（售后关键词+订单号）→ 直接 aftersales，不走 LLM（省钱且稳定）；
+    2. 规则未命中且 LLM 可用 → classify_intent 结构化识别（枚举校验失败安全降级）；
+    3. LLM 意图映射到路由（INTENT_ROUTE_MAP），低置信度仍落 fallback；
+    4. 全部失败 → fallback（chat 层还有规则 _answer 二级兜底）。
+    """
     text = state.get("user_input") or ""
     m = ORDER_NO_RE.search(text)
     order_no = state.get("order_no") or (m.group(0) if m else "")
     hit = any(k in text for k in AFTERSALES_KW)
-    intent = {"name": "aftersales_request" if hit else "unknown",
-              "confidence": 0.9 if hit else 0.3, "order_no": order_no}
+
+    if hit and order_no:
+        intent = {"name": "aftersales_request", "confidence": 0.9, "order_no": order_no}
+        return {"intent": intent, "order_no": order_no, "route": "aftersales",
+                "route_history": ["intent"]}
+
+    # LLM 增强路径（规则未命中时；无 key/超时/校验失败均静默降级）
+    route, name, confidence = "fallback", "unknown", 0.3
+    from smartsvc.infra import llm  # 延迟导入避免循环依赖
+
+    if llm.llm_available():
+        try:
+            d = await llm.classify_intent(text)
+        except Exception:  # noqa: BLE001 — LLM 异常绝不阻断主流程
+            import logging
+
+            logging.getLogger(__name__).exception("LLM intent classify failed, degrade to rules")
+            d = None
+        if d and d.get("confidence", 0) >= LLM_ROUTE_HYSTERESIS:
+            mapped = INTENT_ROUTE_MAP.get(d["intent"])
+            if mapped:
+                route, name, confidence = mapped, d["intent"], d["confidence"]
+                if d.get("order_no") and not order_no:
+                    order_no = d["order_no"]
+
+    intent = {"name": name, "confidence": confidence, "order_no": order_no}
     # order_no 必须写回顶层 State：子图 load_order_snapshot 用 state["order_no"]，
     # 仅放 intent 里不会进入 channels（D-30：chat 场景 KeyError 的根因）
-    return {"intent": intent, "order_no": order_no,
-            "route": "aftersales" if (hit and order_no) else "fallback",
+    return {"intent": intent, "order_no": order_no, "route": route,
             "route_history": ["intent"]}
 
 
