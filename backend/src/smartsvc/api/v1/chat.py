@@ -238,17 +238,28 @@ async def agent_reply(conversation_id: str, payload: dict, db: DbSession,
 
 
 @router.post("/conversations/{conversation_id}/takeover", summary="人工接管会话",
-             description="客服接管后 AI 停止自动回复（conversation.status=human）")
+             description="客服接管后 AI 停止自动回复。**条件更新**实现并发安全："
+                         "仅 status=active 可接管，同时接管仅一人成功（其余 409）")
 async def takeover(conversation_id: str, payload: dict, db: DbSession,
                    user: CurrentUser) -> dict:
     if "audit:read" not in await permissions_of(db, user):
         raise PermissionDenied("需要客服权限")
-    conv = await db.scalar(select(Conversation).where(
-        Conversation.conversation_id == conversation_id))
-    if conv is None:
-        raise NotFoundError("会话不存在")
-    conv.status = "agent_takeover"
-    conv.agent_id = user.id
+    from sqlalchemy import update
+
+    # 条件更新（原子）：status=active → agent_takeover；已被接管则 rowcount=0 → 409
+    res = await db.execute(
+        update(Conversation)
+        .where(Conversation.conversation_id == conversation_id,
+               Conversation.status == "active")
+        .values(status="agent_takeover", agent_id=user.id))
+    if res.rowcount == 0:
+        existing = await db.scalar(select(Conversation).where(
+            Conversation.conversation_id == conversation_id))
+        if existing is None:
+            raise NotFoundError("会话不存在")
+        from smartsvc.api.errors import ConflictError
+
+        raise ConflictError("该会话已被其他客服接管")
     await db.commit()
     return {"ok": True, "status": "human"}
 

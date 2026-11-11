@@ -17,7 +17,8 @@ async def test_kb_search_returns_effective_doc(client, customer_token):
     assert body["items"], body
     assert any(i["doc_no"] == "KB-RETURN-001" for i in body["items"])
     # 如实标注检索能力边界
-    assert body["retrieval"] == "keyword_like"
+    # 优化轮升级：hybrid_rrf（关键词 2-gram + sqlite-vec 向量 RRF）
+    assert body["retrieval"] == "hybrid_rrf"
     assert body["rerank"] is False
 
 
@@ -29,7 +30,8 @@ async def test_kb_search_no_match_returns_empty_not_random(client, customer_toke
     assert r.status_code == 200
     body = r.json()
     assert body["items"] == []
-    assert body.get("degraded") == "no_match"
+    # 优化轮：degraded 为列表（可叠加 vector_unavailable 等原因）
+    assert "no_match" in body.get("degraded", [])
 
 
 @pytest.mark.integration

@@ -151,29 +151,27 @@ async def sync_ticket(ctx: ToolContext, args: dict) -> dict:
 # ---------------- 知识库 ----------------
 @register("kb.search")
 async def kb_search(ctx: ToolContext, args: dict) -> dict:
-    """MVP 检索：SQLite 下的关键词匹配 + 简单打分。
-
-    诚实边界：**没有向量检索、没有 Rerank**；PG 侧应换 `tsvector` + 向量库。
-    阈值不预设"最佳"，按命中数返回，交由上层判断证据是否充分。
+    """知识库检索（优化轮升级）：HybridRetriever 混合召回
+    （中文 2-gram 关键词 + sqlite-vec 向量 RRF 融合；
+    embedding 未配置时自动降级为纯关键词并如实标注 degraded）。
+    D-26 原则保留：查不到返回空，不退化成任意文档。
     """
+    from smartsvc.infra.retriever import HybridRetriever
+
     q = (args.get("query") or "").strip()
     top_k = int(args.get("top_k", 5))
     if not q:
         return {"items": [], "degraded": "empty_query"}
-    async with session_scope() as s:
-        # D-26：查不到时返回空，**不得**退化成任意文档——
-        # 不相关的"知识"比没有知识更危险（03 §17.2 允许有依据地不知道）
-        rows = (await s.execute(
-            select(KbChunk, KbDocument).join(KbDocument, KbDocument.id == KbChunk.doc_id)
-            .where(KbDocument.status == "effective", KbChunk.content.contains(q[:20]))
-            .limit(top_k))).all()
-        out = {"items": [{"doc_no": d.doc_no, "title": d.title,
-                          "snippet": c.content[:120], "chunk_no": c.chunk_no}
-                         for c, d in rows],
-               "retrieval": "keyword_like", "rerank": False}
-        if not rows:
-            out["degraded"] = "no_match"    # D-26：如实告知无命中，不伪造检索结果
-        return out
+    result = await HybridRetriever().retrieve(q, top_k=top_k)
+    out = {"items": [{"doc_no": i["doc_no"], "title": i["title"],
+                      "snippet": i["snippet"], "chunk_no": 0}
+                     for i in result["items"]],
+           "retrieval": "hybrid_rrf", "rerank": False,
+           "degraded": result.get("degraded") or []}
+    if not result["items"]:
+        # D-26：如实告知无命中（叠加其他降级原因，不覆盖）
+        out["degraded"] = list(dict.fromkeys(["no_match", *out["degraded"]]))
+    return out
 
 
 @register("kb.get_document")

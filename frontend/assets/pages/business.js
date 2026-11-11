@@ -87,6 +87,48 @@ const AS_FILTERS = [
 
 export async function renderAftersales(root) {
   root.append(pageHeader('售后管理', '申请、审核、执行与状态流转'));
+
+  // 申请售后面板（产品功能：旧版遗漏，本轮补齐）
+  const applyBox = el('div', { class: 'card', style: 'margin-bottom:14px' }, [
+    el('h3', { style: 'font-size:14px; margin-bottom:8px' }, ['申请售后']),
+    el('div', { class: 'tools' }, [
+      el('input', { id: 'asOrderNo', placeholder: '订单号 ORD…', value: 'ORD20261101000001', style: 'width:200px' }),
+      el('select', { id: 'asType2' }, [
+        el('option', { value: 'refund_only' }, ['仅退款']),
+        el('option', { value: 'return_refund' }, ['退货退款']),
+        el('option', { value: 'exchange' }, ['换货']),
+        el('option', { value: 'repair' }, ['维修']),
+      ]),
+      el('input', { id: 'asReason', value: 'no_reason', style: 'width:120px', title: '原因代码' }),
+      el('input', { id: 'asQty', type: 'number', value: '1', min: '1', style: 'width:70px', title: '数量' }),
+      el('button', { class: 'btn sm', id: 'btnAS' }, ['提交申请']),
+    ]),
+    el('div', { id: 'asResult', style: 'font-size:12.5px; color:var(--fg-sub)' }),
+  ]);
+  root.append(applyBox);
+  applyBox.querySelector('#btnAS').addEventListener('click', async () => {
+    const resBox = applyBox.querySelector('#asResult');
+    const btn = applyBox.querySelector('#btnAS');
+    btn.disabled = true;
+    try {
+      const d = await api.post('/aftersales', {
+        order_no: applyBox.querySelector('#asOrderNo').value.trim(),
+        type: applyBox.querySelector('#asType2').value,
+        reason_code: applyBox.querySelector('#asReason').value.trim(),
+        scope: 'item', quantity: +(applyBox.querySelector('#asQty').value || 1),
+        order_item_id: +(applyBox.querySelector('#asQty').value ? 1 : null) || null,
+        responsibility: ['quality', 'damaged'].includes(applyBox.querySelector('#asReason').value) ? 'merchant' : 'buyer',
+        is_quality_issue: ['quality', 'damaged'].includes(applyBox.querySelector('#asReason').value),
+        client_msg_id: 'as-' + Date.now(),
+      });
+      resBox.textContent = `单号 ${d.request_no || '-'} · 结果 ${d.result} · 金额 ¥${d.amount} · 状态 ${d.status}`;
+      if (d.approval_id) resBox.textContent += ` · 需 tier${d.tier} 审批 (approval_id=${d.approval_id})`;
+      await load(root.querySelector('#tkStatus') ? '' : '');
+    } catch (e) {
+      resBox.textContent = '申请失败: ' + e.message;
+    } finally { btn.disabled = false; }
+  });
+
   const filter = el('div', { class: 'tools' }, AS_FILTERS.map(([v, label]) =>
     el('button', { class: 'btn ghost sm', 'data-v': v,
                    onclick: (e) => load(v, e.target) }, [label])));

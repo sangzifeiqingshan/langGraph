@@ -61,6 +61,39 @@ async def cleanup_expired_idempotency() -> int:
         return res.rowcount or 0
 
 
+SLA_INTERVAL_SECONDS = 300
+
+
+async def sla_sweep() -> int:
+    """SLA 扫描：对已超时未关闭工单写审计事件（job 类型；幂等：重复扫描只追加日志）。
+
+    通知渠道（邮件/站内信）待接入；当前以审计+日志为准（可在告警平台基于
+    AuditLog action=sla.overdue 建告警规则）。
+    """
+    from smartsvc.models import AuditLog, SupportTicket
+
+    now = datetime.now(UTC)
+    n = 0
+    async with session_scope() as s:
+        rows = (await s.execute(
+            select(SupportTicket).where(
+                SupportTicket.sla_due_at.is_not(None),
+                SupportTicket.status.in_(("new", "assigned", "in_progress",
+                                          "waiting_customer", "waiting_internal"))))).scalars().all()
+        for t in rows:
+            due = t.sla_due_at if t.sla_due_at.tzinfo else t.sla_due_at.replace(tzinfo=UTC)
+            if due < now:
+                s.add(AuditLog(actor_type="job", action="sla.overdue",
+                               resource_type="support_ticket", resource_id=t.ticket_no,
+                               after={"priority": t.priority,
+                                      "overdue_minutes": int((now - due).total_seconds() / 60)},
+                               result="failure"))
+                n += 1
+    if n:
+        logger.warning("SLA 超时工单 %s 张（audit action=sla.overdue）", n)
+    return n
+
+
 async def _periodic(name: str, interval: int, fn) -> None:
     while True:
         try:
@@ -82,6 +115,8 @@ async def start_background_tasks() -> list[asyncio.Task]:
                                       REFUND_INTERVAL_SECONDS, reconcile_unknown_refunds)),
         asyncio.create_task(_periodic("idempotency_cleanup",
                                       CLEANUP_INTERVAL_SECONDS, cleanup_expired_idempotency)),
+        asyncio.create_task(_periodic("sla_sweep",
+                                      SLA_INTERVAL_SECONDS, sla_sweep)),
     ]
 
 

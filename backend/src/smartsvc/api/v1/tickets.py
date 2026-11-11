@@ -4,10 +4,10 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 
-from fastapi import APIRouter, Query
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func, select
 
-from smartsvc.api.deps import CurrentUser, DbSession, permissions_of
+from smartsvc.api.deps import CurrentUser, DbSession, permissions_of, require_perm
 from smartsvc.api.errors import NotFoundError, PermissionDenied
 from smartsvc.constants import (
     OPERATOR_AGENT,
@@ -133,6 +133,30 @@ async def detail(ticket_no: str, db: DbSession, user: CurrentUser) -> dict:
             "content": e.content, "at": e.created_at.isoformat(),
         } for e in visible],
     }
+
+
+@router.get("/sla/stats", summary="SLA 统计",
+            description="工单超时/即将超时统计（基于 sla_due_at 与当前时间；需 audit:read）")
+async def sla_stats(db: DbSession, _: object = Depends(require_perm(PERM_AUDIT_READ))) -> dict:
+    now = datetime_now()
+    soon = now + dt.timedelta(hours=2)
+    open_rows = (await db.execute(
+        select(SupportTicket).where(
+            SupportTicket.sla_due_at.is_not(None),
+            SupportTicket.status.in_(("new", "assigned", "in_progress",
+                                      "waiting_customer", "waiting_internal"))))).scalars().all()
+    def _aware(d):
+        return d if d.tzinfo else d.replace(tzinfo=dt.UTC)
+
+    overdue = [t for t in open_rows if _aware(t.sla_due_at) < now]
+    due_soon = [t for t in open_rows if now <= _aware(t.sla_due_at) <= soon]
+    met = (await db.scalar(
+        select(func.count(SupportTicket.id)).where(
+            SupportTicket.resolved_at.is_not(None)))) or 0
+    return {"overdue": len(overdue),
+            "overdue_tickets": [t.ticket_no for t in overdue],
+            "due_soon": len(due_soon),
+            "resolved_total": met}
 
 
 @router.post("/{ticket_no}/assign", summary="分配/转派工单",
