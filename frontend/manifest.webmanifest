@@ -1,0 +1,12 @@
+{
+  "name": "Enterprise SmartService",
+  "short_name": "SmartService",
+  "description": "企业级 AI 智能客服与售后运营管理平台",
+  "start_url": "/app/",
+  "display": "standalone",
+  "background_color": "#f6f7f9",
+  "theme_color": "#1f6feb",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

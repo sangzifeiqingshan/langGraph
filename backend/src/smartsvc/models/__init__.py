@@ -1,0 +1,38 @@
+"""ORM 模型统一导出。"""
+from smartsvc.models.tables import (  # noqa: F401
+    AfterSalesRequest,
+    AfterSalesTicket,
+    AgentRun,
+    ApprovalRecord,
+    AuditLog,
+    Base,
+    Conversation,
+    IdempotencyKey,
+    KbChunk,
+    KbDocument,
+    Message,
+    Order,
+    OrderItem,
+    Payment,
+    Permission,
+    Product,
+    ProductSku,
+    RefundTransaction,
+    Role,
+    RolePermission,
+    RuleConfig,
+    Shipment,
+    ShipmentEvent,
+    TicketEvent,
+    ToolCall,
+    User,
+    UserRole,
+)
+
+__all__ = [
+    "Base", "User", "Role", "Permission", "UserRole", "RolePermission",
+    "Product", "ProductSku", "Order", "OrderItem", "Payment", "Shipment", "ShipmentEvent",
+    "AfterSalesRequest", "AfterSalesTicket", "TicketEvent", "ApprovalRecord", "RefundTransaction",
+    "Conversation", "Message", "AgentRun", "ToolCall", "AuditLog", "KbDocument", "KbChunk",
+    "IdempotencyKey", "RuleConfig",
+]

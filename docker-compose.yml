@@ -1,0 +1,97 @@
+# Enterprise SmartService — 本地/单机部署
+# 说明：默认用 PostgreSQL（已实测）；本地单机开发也可把 SVC_DATABASE_DSN 换成 SQLite。
+services:
+  backend:
+    build: {context: ./backend}
+    environment:
+      # 服务差异化配置（通用项由 env_file 提供，避免覆盖冲突）
+      SVC_DATABASE_DSN: ${SVC_DATABASE_DSN:-postgresql+asyncpg://app_rw:${POSTGRES_PASSWORD:-app_rw}@postgres:5432/smartsvc}
+      # backend 承接主要流量：池大于 MCP（总计 2×40 + 3×20 ≤ PG max_connections=200）
+      SVC_DB_POOL_SIZE: "25"
+      SVC_DB_MAX_OVERFLOW: "15"
+      SVC_RUN_MIGRATIONS: "1"          # 单机 compose 一键起：先迁移再启动
+      SVC_SEED_DEMO: "1"                # 灌演示数据（幂等）
+    env_file: [./backend/.env]
+    volumes: ["smartsvc-data:/data"]
+    ports: ["18000:8000"]   # 宿主 8000 已被 portainer 占用，改用 18000
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz')\""]
+      interval: 30s
+    restart: unless-stopped
+    networks: [backend, data]
+
+  # ---- MCP Servers（streamable-http；也可用 stdio 由客户端 spawn）----
+  order-mcp:
+    build: {context: ./backend}
+    command: ["python", "-m", "mcp_servers.order_mcp"]
+    environment:
+      SVC_MCP_TRANSPORT: streamable-http
+      SVC_MCP_PORT: "8001"
+      SVC_MCP_ORDER_IDENTITY: user_session
+    volumes: ["smartsvc-data:/data"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [backend, data]
+    restart: unless-stopped
+
+  aftersales-mcp:
+    build: {context: ./backend}
+    command: ["python", "-m", "mcp_servers.aftersales_mcp"]
+    environment:
+      SVC_MCP_TRANSPORT: streamable-http
+      SVC_MCP_PORT: "8002"
+      SVC_MCP_AFTERSALES_IDENTITY: system_approved
+    volumes: ["smartsvc-data:/data"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [backend, data]
+    restart: unless-stopped
+
+  kb-mcp:
+    build: {context: ./backend}
+    command: ["python", "-m", "mcp_servers.kb_mcp"]
+    environment:
+      SVC_MCP_TRANSPORT: streamable-http
+      SVC_MCP_PORT: "8003"
+      SVC_MCP_KB_IDENTITY: user_session
+    volumes: ["smartsvc-data:/data"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [backend, data]
+    restart: unless-stopped
+
+  frontend:
+    build: {context: ./frontend}
+    ports: ["18080:80"]
+    depends_on: [backend]
+    networks: [backend]
+
+  postgres:
+    image: postgres:16
+    # 200 并发下 5 个应用进程各持连接池，默认 100 不够
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB"]
+    environment:
+      POSTGRES_USER: app_rw
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app_rw}
+      POSTGRES_DB: smartsvc
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app_rw -d smartsvc"]
+      interval: 10s
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    networks: [data]
+
+  redis:
+    image: redis:7
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 10s}
+    networks: [data]
+
+volumes:
+  pgdata: {}
+  smartsvc-data: {}
+
+networks:
+  backend: {}
+  data: {}

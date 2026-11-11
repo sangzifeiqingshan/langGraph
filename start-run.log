@@ -1,0 +1,18 @@
+[1/4] 检查虚拟环境...
+[2/4] 环境变量 (dev + SQLite, 启动时自动灌演示数据)...
+[3/4] 数据库迁移 (26 张表)...
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+[4/4] 启动服务 (单进程: API + 前端静态页)...
+
+============================================================
+  前端页面 : http://localhost:8100/app/
+  后端 API : http://localhost:8100   (文档 /docs  指标 /metrics)
+  演示账号 : 13800000001 顾客 / 13800000002 主管
+             13800000003 财务 / 13800000004 管理员
+             密码均为 Passw0rd!
+  停止     : 关闭弹出的服务窗口
+============================================================
+
+服务窗口已在后台运行, 本窗口可以关闭。
+Press any key to continue . . . 

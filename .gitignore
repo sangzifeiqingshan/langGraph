@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+
+# 虚拟环境
+.venv/
+venv/
+env/
+
+# 测试与缓存
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# 数据库与本地产物
+*.db
+*.sqlite
+*.sqlite3
+smartsvc.db
+
+# 密钥与环境变量（只允许 .env.example 入库）
+.env
+.env.local
+.env.prod
+
+# IDE 与系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Playwright
+test-results/
+playwright-report/

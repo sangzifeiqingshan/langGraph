@@ -1,0 +1,12 @@
+# 构建上下文排除项（避免把密钥、测试、缓存打进镜像）
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+*.db
+*.sqlite
+.ruff_cache/
+.mypy_cache/
