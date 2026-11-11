@@ -23,6 +23,8 @@ from smartsvc.models.tables import (  # noqa: F401
     RuleConfig,
     Shipment,
     ShipmentEvent,
+    SupportTicket,
+    SupportTicketEvent,
     TicketEvent,
     ToolCall,
     User,
@@ -32,7 +34,7 @@ from smartsvc.models.tables import (  # noqa: F401
 __all__ = [
     "Base", "User", "Role", "Permission", "UserRole", "RolePermission",
     "Product", "ProductSku", "Order", "OrderItem", "Payment", "Shipment", "ShipmentEvent",
-    "AfterSalesRequest", "AfterSalesTicket", "TicketEvent", "ApprovalRecord", "RefundTransaction",
+    "AfterSalesRequest", "AfterSalesTicket", "TicketEvent", "SupportTicket", "SupportTicketEvent", "ApprovalRecord", "RefundTransaction",
     "Conversation", "Message", "AgentRun", "ToolCall", "AuditLog", "KbDocument", "KbChunk",
     "IdempotencyKey", "RuleConfig",
 ]

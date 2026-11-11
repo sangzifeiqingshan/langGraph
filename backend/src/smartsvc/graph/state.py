@@ -46,6 +46,8 @@ class ServiceState(TypedDict, total=False):
 
     # ⑧ 输出
     final_answer: str | None
+    citations: list[str]
+    ticket_no: str | None
     degraded: Annotated[list[str], operator.add]
 
 
@@ -53,6 +55,7 @@ def new_state(**kw: Any) -> ServiceState:
     base: ServiceState = {
         "step_count": 0, "route_history": [], "errors": [], "executed_ops": [],
         "degraded": [], "intent": {}, "order_snapshot": None, "approval": None,
+        "citations": [], "ticket_no": None,
         "decision": None, "request_no": None, "request_id": None, "approval_id": None, "final_answer": None,
         "execution_identity": "user_session",
     }

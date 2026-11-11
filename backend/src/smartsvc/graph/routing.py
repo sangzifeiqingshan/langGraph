@@ -17,11 +17,16 @@ def loop_detected(route_history: list[str]) -> bool:
 
 
 def route_after_supervisor(state: ServiceState) -> str:
-    """主图出口：预算/循环优先，其次按 route 分发。"""
+    """主图出口：预算/循环优先，其次按 route 分发。
+
+    kb / human 直达 response（RAG 问答与转人工话术在 response 节点生成）。
+    """
     if budget_exceeded(state) or loop_detected(list(state.get("route_history", []))):
         return "fallback"
     route = state.get("route", "fallback")
-    return route if route in ("aftersales", "fallback") else "fallback"
+    if route in ("aftersales", "kb", "human", "fallback"):
+        return route
+    return "fallback"
 
 
 def route_after_create(state: ServiceState) -> str:

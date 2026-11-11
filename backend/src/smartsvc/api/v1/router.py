@@ -14,11 +14,12 @@ from smartsvc.api.v1 import (
     kb,
     orders,
     stats,
+    tickets,
 )
 
 api_router = APIRouter()
 for r in (auth.router, orders.router, aftersales.router, approvals.router,
-          chat.router, admin.router, agent.router, kb.router,
+          chat.router, admin.router, agent.router, kb.router, tickets.router,
           stats.router, extensions.orders_ext, extensions.chat_ext,
           extensions.kb_ext, extensions.admin_ext, extensions.stats_ext):
     api_router.include_router(r)

@@ -18,13 +18,14 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from smartsvc.api.deps import CurrentUser, DbSession, permissions_of
+from smartsvc.api.errors import NotFoundError, PermissionDenied
 from smartsvc.config import get_settings
 from smartsvc.constants import PERM_ORDER_READ_ANY
 from smartsvc.graph.builder import get_graph, graph_config
 from smartsvc.graph.state import new_state
 from smartsvc.infra import metrics
 from smartsvc.infra.db.session import thread_lock
-from smartsvc.models import Conversation, Message, Order, OrderItem
+from smartsvc.models import Conversation, Message, Order, OrderItem, SupportTicket
 from smartsvc.schemas.chat import ChatIn
 
 router = APIRouter(prefix="/chat", tags=["chat"])
@@ -113,8 +114,22 @@ async def stream(payload: ChatIn, db: DbSession, user: CurrentUser):
     # 助手消息在 gen() 内图跑完后以新事务落库。
 
     # P0-3：SSE 首字节优化——meta 事件先发出（<500ms），图计算在流内进行（方案 A）。
+    # 人工接管中（conv.status=human）→ AI 静默：只提示等待人工回复，不跑图。
+    human_mode = conv.status == "agent_takeover"
+
     async def gen():
         yield _sse("meta", {"run_id": run_id, "thread_id": cid, "trace_id": trace_id})
+        if human_mode:
+            yield _sse("node", {"node": "human_takeover", "status": "done",
+                                "route": "human"})
+            text = ("您的问题已转人工客服处理中，AI 暂停自动回复。"
+                    "人工客服会直接在本会话回复您。")
+            route = "human"
+            yield _sse("token", {"delta": text})
+            yield _sse("done", {"run_id": run_id, "conversation_id": cid,
+                                "usage": {"input_tokens": 0, "output_tokens": 0}})
+            return
+
         yield _sse("node", {"node": "supervisor.route_dispatch", "status": "running"})
 
         # P1-4 步骤 A：先跑真实 LangGraph；fallback / 失败时回落规则函数 _answer。
@@ -145,10 +160,24 @@ async def stream(payload: ChatIn, db: DbSession, user: CurrentUser):
             text = text2 or text
         else:
             route = graph_route
-            citations = []
+            citations = list(out.get("citations") or [])
 
         yield _sse("node", {"node": "supervisor.route_dispatch", "status": "done",
                             "route": route, "graph_route": graph_route})
+
+        # 转人工（route=human）：建客服工单 + 会话进入人工模式 + AI 停止自动回复
+        ticket_no = None
+        if route == "human":
+            ticket_no = ("TK" + datetime.now(UTC).strftime("%Y%m%d")
+                         + "-" + uuid.uuid4().hex[:6].upper())
+            db.add(SupportTicket(
+                ticket_no=ticket_no, customer_id=user.id,
+                conversation_id=str(conv.conversation_id),
+                title=payload.message[:80], description=payload.message,
+                priority="normal", status="new"))
+            conv.status = "agent_takeover"
+            yield _sse("ticket", {"ticket_no": ticket_no,
+                                  "status": "new", "mode": "human"})
 
         db.add(Message(conversation_id=conv.id, role="assistant", content=text,
                        run_id=run_id, meta={"route": route, "graph_route": graph_route,
@@ -182,3 +211,58 @@ async def messages(conversation_id: str, db: DbSession, user: CurrentUser) -> di
                              .order_by(Message.id))).scalars().all()
     return {"items": [{"role": m.role, "content": m.content, "at": m.created_at.isoformat()}
                       for m in rows]}
+
+
+@router.post("/conversations/{conversation_id}/agent-reply", summary="人工客服回复",
+             description="客服在人工接管模式下直接回复客户（写入会话，客户端轮询可见）")
+async def agent_reply(conversation_id: str, payload: dict, db: DbSession,
+                      user: CurrentUser) -> dict:
+    content = str(payload.get("content") or "").strip()
+    if not content:
+        raise PermissionDenied("回复内容不能为空")
+    conv = await db.scalar(select(Conversation).where(
+        Conversation.conversation_id == conversation_id))
+    if conv is None:
+        raise NotFoundError("会话不存在")
+    # 权限：会话归属客户的客服需具备审计/客服权限（简化：audit:read 视为客服）
+    perms = await permissions_of(db, user)
+    if "audit:read" not in perms and conv.user_id != user.id:
+        raise PermissionDenied("无权回复该会话")
+    db.add(Message(conversation_id=conv.id, role="agent", content=content,
+                   run_id=None, meta={"agent_id": user.id}))
+    conv.last_message_at = datetime.now(UTC)
+    if conv.agent_id is None:
+        conv.agent_id = user.id
+    await db.commit()
+    return {"ok": True, "conversation_id": conversation_id, "role": "agent"}
+
+
+@router.post("/conversations/{conversation_id}/takeover", summary="人工接管会话",
+             description="客服接管后 AI 停止自动回复（conversation.status=human）")
+async def takeover(conversation_id: str, payload: dict, db: DbSession,
+                   user: CurrentUser) -> dict:
+    if "audit:read" not in await permissions_of(db, user):
+        raise PermissionDenied("需要客服权限")
+    conv = await db.scalar(select(Conversation).where(
+        Conversation.conversation_id == conversation_id))
+    if conv is None:
+        raise NotFoundError("会话不存在")
+    conv.status = "agent_takeover"
+    conv.agent_id = user.id
+    await db.commit()
+    return {"ok": True, "status": "human"}
+
+
+@router.post("/conversations/{conversation_id}/resume-ai", summary="恢复 AI 模式",
+             description="人工处理完成后恢复 AI 自动回复（status=active）")
+async def resume_ai(conversation_id: str, payload: dict, db: DbSession,
+                    user: CurrentUser) -> dict:
+    if "audit:read" not in await permissions_of(db, user):
+        raise PermissionDenied("需要客服权限")
+    conv = await db.scalar(select(Conversation).where(
+        Conversation.conversation_id == conversation_id))
+    if conv is None:
+        raise NotFoundError("会话不存在")
+    conv.status = "active"
+    await db.commit()
+    return {"ok": True, "status": "active"}

@@ -619,3 +619,62 @@ class RuleConfig(Base):
               sqlite_where=text("status = 'active'"),
               postgresql_where=text("status = 'active'")),
     )
+
+
+class SupportTicket(Base):
+    """普通客服工单（最终交付冲刺）：独立于售后申请的状态机与实体。
+
+    与 AfterSalesTicket（售后流转工单）分离：普通客服工单承载咨询/投诉/
+    转人工等非退款流程，避免两套业务共用一个状态机。
+    """
+    __tablename__ = "support_tickets"
+    id: Mapped[int] = mapped_column(BigPK, primary_key=True, autoincrement=True)
+    ticket_no: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
+    customer_id: Mapped[int] = mapped_column(BigPK, ForeignKey("users.id"), nullable=False)
+    order_no: Mapped[str | None] = mapped_column(String(40))
+    conversation_id: Mapped[str | None] = mapped_column(String(36))
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    priority: Mapped[str] = mapped_column(String(12), nullable=False, default="normal")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="new")
+    assignee_id: Mapped[int | None] = mapped_column(BigPK, ForeignKey("users.id"))
+    team: Mapped[str] = mapped_column(String(24), nullable=False, default="web")
+    sla_due_at: Mapped[datetime | None] = _ts(nullable=True)
+    first_response_at: Mapped[datetime | None] = _ts(nullable=True)
+    resolved_at: Mapped[datetime | None] = _ts(nullable=True)
+    closed_at: Mapped[datetime | None] = _ts(nullable=True)
+    result: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _ts()
+    updated_at: Mapped[datetime] = _ts()
+
+    __table_args__ = (
+        CheckConstraint("priority IN ('low','normal','high','urgent')", name="ck_st_priority"),
+        CheckConstraint("status IN ('new','assigned','in_progress','waiting_customer',"
+                        "'waiting_internal','resolved','closed','reopened')",
+                        name="ck_st_status"),
+        Index("ix_st_assignee_status", "assignee_id", "status"),
+        Index("ix_st_customer", "customer_id"),
+    )
+
+
+class SupportTicketEvent(Base):
+    """工单事件流：状态变化 / 内部备注 / 客户可见回复（internal=False）。"""
+    __tablename__ = "support_ticket_events"
+    id: Mapped[int] = mapped_column(BigPK, primary_key=True, autoincrement=True)
+    ticket_id: Mapped[int] = mapped_column(BigPK,
+                                           ForeignKey("support_tickets.id"), nullable=False)
+    type: Mapped[str] = mapped_column(String(16), nullable=False)   # status_change/note/reply
+    from_status: Mapped[str | None] = mapped_column(String(20))
+    to_status: Mapped[str | None] = mapped_column(String(20))
+    operator_id: Mapped[int | None] = mapped_column(BigPK)
+    operator_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    internal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    content: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _ts()
+
+    __table_args__ = (
+        CheckConstraint("type IN ('status_change','note','reply')", name="ck_ste_type"),
+        CheckConstraint("operator_type IN ('system','agent','approver','job',"
+                        "'customer','ai')", name="ck_ste_operator"),
+        Index("ix_ste_ticket", "ticket_id"),
+    )

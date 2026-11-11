@@ -36,7 +36,8 @@ def build_main_graph(compile_graph: bool = True):
     g.add_edge("bootstrap", "intent_router")
     g.add_edge("intent_router", "route_dispatch")
     g.add_conditional_edges("route_dispatch", route_after_supervisor,
-                            {"aftersales": "aftersales", "fallback": "fallback"})
+                            {"aftersales": "aftersales", "fallback": "fallback",
+                             "kb": "response", "human": "response"})
     g.add_edge("aftersales", "response")
     g.add_edge("fallback", END)
     g.add_edge("response", END)

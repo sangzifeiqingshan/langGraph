@@ -8,6 +8,8 @@ from smartsvc.graph.state import ServiceState
 
 ORDER_NO_RE = re.compile(r"ORD\d{10,20}")
 AFTERSALES_KW = ("退", "换", "修", "坏", "不对", "退款", "退货", "售后")
+HUMAN_KW = ("转人工", "人工客服", "人工", "真人客服")
+KB_KW = ("政策", "规则", "怎么退", "如何退", "多久", "保修", "条款", "运费", "质保")
 
 
 async def bootstrap(state: ServiceState) -> dict:
@@ -27,6 +29,8 @@ INTENT_ROUTE_MAP = {
     "order_query": "order",
     "logistics_query": "order",
     "refund_inquiry": "order",
+    "kb_qa": "kb",
+    "human_request": "human",
 }
 
 LLM_ROUTE_HYSTERESIS = 0.75   # LLM 置信度阈值：低于此值不采信 LLM 路由
@@ -46,10 +50,22 @@ async def intent_router(state: ServiceState) -> dict:
     order_no = state.get("order_no") or (m.group(0) if m else "")
     hit = any(k in text for k in AFTERSALES_KW)
 
+    # 转人工（确定性最高，优先于一切规则）
+    if any(k in text for k in HUMAN_KW):
+        return {"intent": {"name": "human_request", "confidence": 0.99,
+                           "order_no": order_no},
+                "order_no": order_no, "route": "human",
+                "route_history": ["intent"]}
+
     if hit and order_no:
         intent = {"name": "aftersales_request", "confidence": 0.9, "order_no": order_no}
         return {"intent": intent, "order_no": order_no, "route": "aftersales",
                 "route_history": ["intent"]}
+
+    # 知识库问答：政策/流程咨询（即使含"退货"字样，无订单号时按咨询处理）
+    if any(k in text for k in KB_KW):
+        return {"intent": {"name": "kb_qa", "confidence": 0.8, "order_no": order_no},
+                "order_no": order_no, "route": "kb", "route_history": ["intent"]}
 
     # LLM 增强路径（规则未命中时；无 key/超时/校验失败均静默降级）
     route, name, confidence = "fallback", "unknown", 0.3
@@ -91,7 +107,56 @@ def _need_more(state: ServiceState) -> str:
     return "请补充：" + "、".join(missing) if missing else ""
 
 
+async def _rag_answer(state: ServiceState) -> tuple[str, list[str]]:
+    """RAG 问答（route=kb）：混合检索 → 引用组装 → LLM 生成 / 模板兜底。
+
+    红线：引用只能来自检索结果；无命中/低相关 → 拒答并建议转人工，
+    绝不编造企业政策。
+    """
+    text = state.get("user_input") or ""
+    from smartsvc.infra.retriever import HybridRetriever
+
+    d = await HybridRetriever().retrieve(text, top_k=3)
+    hits = d.get("items") or []
+    if not hits:
+        return ("很抱歉，知识库中没有找到与您问题相关的内容。"
+                "您可以补充细节，或输入「转人工」由人工客服为您解答。"), []
+    top = hits[0]
+    context = "\n\n".join(
+        f"[{i + 1}] {h['title']}（{h['doc_no']}）：{h['snippet']}"
+        for i, h in enumerate(hits))
+    citations = [f"{h['doc_no']} {h['title']}" for h in hits]
+
+    from smartsvc.infra import llm
+
+    if llm.llm_available():
+        raw = await llm.chat([
+            {"role": "system",
+             "content": "你是电商客服助手。仅依据下方知识库片段回答用户问题，"
+                        "不得编造政策；片段不足以回答时明确说明并建议转人工。\n"
+                        "知识库片段：\n" + context},
+            {"role": "user", "content": text},
+        ])
+        if raw:
+            return raw, citations
+    # 无 LLM：模板回答（引用原文片段，不编造）
+    body = "\n".join(f"· [{h['doc_no']}] {h['snippet']}" for h in hits[:2])
+    return (f"根据知识库（《{top['title']}》）为您找到以下信息：\n{body}\n"
+            "如需进一步帮助请输入「转人工」。"), citations
+
+
 async def response(state: ServiceState) -> dict:
+    # RAG 问答分支（route=kb）
+    if state.get("route") == "kb":
+        answer, citations = await _rag_answer(state)
+        return {"final_answer": answer, "citations": citations}
+    # 转人工话术（工单创建由 chat 层完成并回写 ticket_no）
+    if state.get("route") == "human":
+        ticket_no = state.get("ticket_no") or ""
+        text = ("已为您转接人工客服。"
+                + (f"工单号 {ticket_no}，" if ticket_no else "")
+                + "客服会尽快与您联系，本会话期间 AI 将暂停自动回复。")
+        return {"final_answer": text}
     decision = state.get("decision") or {}
     approval = state.get("approval") or {}
     ops = state.get("executed_ops") or []

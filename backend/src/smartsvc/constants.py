@@ -95,6 +95,37 @@ OPERATOR_SYSTEM = "system"
 OPERATOR_AGENT = "agent"
 OPERATOR_APPROVER = "approver"
 OPERATOR_JOB = "job"
+OPERATOR_CUSTOMER = "customer"
+OPERATOR_AI = "ai"
+
+# ---------------- 客服工单（最终交付冲刺：独立于售后工单） ----------------
+TK_NEW = "new"
+TK_ASSIGNED = "assigned"
+TK_IN_PROGRESS = "in_progress"
+TK_WAITING_CUSTOMER = "waiting_customer"
+TK_WAITING_INTERNAL = "waiting_internal"
+TK_RESOLVED = "resolved"
+TK_REOPENED = "reopened"
+# TK_CLOSED 复用上方 closed
+
+TK_PRIORITY_LOW = "low"
+TK_PRIORITY_NORMAL = "normal"
+TK_PRIORITY_HIGH = "high"
+TK_PRIORITY_URGENT = "urgent"
+
+# 合法状态流转表（服务端校验，前端不可绕过）
+TK_TRANSITIONS: dict[str, set[str]] = {
+    "new": {"assigned", "in_progress", "closed"},
+    "assigned": {"in_progress", "waiting_customer", "waiting_internal", "closed"},
+    "in_progress": {"waiting_customer", "waiting_internal", "resolved", "closed"},
+    "waiting_customer": {"in_progress", "resolved", "closed"},
+    "waiting_internal": {"in_progress", "resolved", "closed"},
+    "resolved": {"closed", "reopened"},
+    "reopened": {"in_progress", "closed"},
+    "closed": {"reopened"},
+}
+
+TK_SLA_HOURS = {"urgent": 2, "high": 8, "normal": 24, "low": 72}   # 阈值集中配置
 
 # ---------------- 退款流水状态 ----------------
 REFUND_PROCESSING = "processing"

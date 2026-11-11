@@ -19,7 +19,7 @@ import uuid
 from dataclasses import dataclass, field
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 logger = logging.getLogger(__name__)
 
@@ -71,24 +71,45 @@ class HybridRetriever:
     def __init__(self, db_path: str | None = None):
         self.db_path = db_path   # sqlite-vec 侧库（None=向量化未启用）
 
-    # ---------- 关键词召回（复用 kb.search 语义） ----------
+    @staticmethod
+    def _terms(query: str) -> list[str]:
+        """中文 2-gram 滑窗 + 英文词提取（无分词器依赖的确定性切分）。"""
+        import re
+
+        terms: list[str] = []
+        for seg in re.findall(r"[\u4e00-\u9fa5]+", query):
+            if len(seg) <= 3:
+                terms.append(seg)
+            else:
+                terms.extend(seg[i:i + 2] for i in range(len(seg) - 1))
+        terms.extend(re.findall(r"[A-Za-z]{3,}", query))
+        return list(dict.fromkeys(terms))[:12]
+
+    # ---------- 关键词召回（2-gram 多词 OR + 命中数排序） ----------
     async def keyword_recall(self, query: str, top_k: int) -> list[Retrieved]:
         from smartsvc.infra.db.session import session_scope
         from smartsvc.models import KbChunk, KbDocument
 
+        terms = self._terms(query)
+        if not terms:
+            return []
         out: list[Retrieved] = []
         async with session_scope() as s:
-            kw = f"%{query}%"
+            cond = or_(*[KbChunk.content.like(f"%{t}%") for t in terms])
             rows = (await s.execute(
                 select(KbChunk, KbDocument)
                 .join(KbDocument, KbDocument.id == KbChunk.doc_id)
-                .where(KbChunk.content.like(kw))
-                .limit(top_k))).all()
+                .where(KbDocument.status == "effective", cond)
+                .limit(top_k * 5))).all()
             for chunk, doc in rows:
+                content = chunk.content or ""
+                hits = sum(1 for t in terms if t in content)
                 out.append(Retrieved(doc_no=doc.doc_no, title=doc.title,
-                                     snippet=(chunk.content or "")[:200], score=0.0,
+                                     snippet=content[:200], score=float(hits),
                                      sources=["keyword"]))
-        return out
+        # 按命中词数降序，取 top_k
+        out.sort(key=lambda x: -x.score)
+        return [r for r in out if r.score > 0][:top_k]
 
     # ---------- 向量召回 ----------
     def _vec_conn(self):

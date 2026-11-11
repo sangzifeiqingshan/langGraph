@@ -23,9 +23,20 @@ def _compile_all() -> dict[str, str]:
 
 def test_all_tables_compile_for_postgres():
     ddl = _compile_all()
-    assert len(ddl) == 26
+    # 26 张原始表 + 2 张客服工单表（support_tickets / support_ticket_events）
+    assert len(ddl) == 28
     for name, sql in ddl.items():
         assert sql.strip().startswith("CREATE TABLE"), name
+
+
+def test_support_ticket_tables_compile():
+    """工单表 PG 编译与关键约束（交付冲刺新增）。"""
+    ddl = _compile_all()
+    st = ddl["support_tickets"]
+    assert "ck_st_priority" in st and "ck_st_status" in st
+    ev = ddl["support_ticket_events"]
+    assert "ck_ste_type" in ev and "ck_ste_operator" in ev
+    assert "internal" in ev
 
 
 def test_jsonb_is_used_on_postgres():

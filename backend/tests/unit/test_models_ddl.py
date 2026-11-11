@@ -60,7 +60,7 @@ def seed(s: Session):
 
 def test_all_tables_created(engine):
     names = set(Base.metadata.tables)
-    assert len(names) == 26
+    assert len(names) == 28
     insp = __import__("sqlalchemy").inspect(engine).get_table_names()
     assert set(insp) == names
 

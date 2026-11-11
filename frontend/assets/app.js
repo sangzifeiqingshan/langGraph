@@ -5,6 +5,7 @@ import { renderDashboard } from './pages/dashboard.js';
 import { renderChat } from './pages/chat.js';
 import { renderOrders, renderAftersales } from './pages/business.js';
 import { renderApprovals, renderKb, renderAnalytics, renderAdmin } from './pages/misc.js';
+import { renderTickets } from './pages/tickets.js';
 
 const root = document.getElementById('root');
 const MENU = [
@@ -12,6 +13,7 @@ const MENU = [
   { hash: '#/chat', ico: '💬', label: '智能客服', perm: 'conversation:create' },
   { hash: '#/orders', ico: '🛒', label: '订单管理', perm: 'order:read:self' },
   { hash: '#/aftersales', ico: '📋', label: '售后管理', perm: 'aftersales:create:self' },
+  { hash: '#/tickets', ico: '🎫', label: '工单管理', perm: 'conversation:create' },
   { hash: '#/approvals', ico: '✓', label: '审批中心', perm: 'approval:decide:tier1' },
   { hash: '#/kb', ico: '📚', label: '知识库', perm: null },
   { hash: '#/analytics', ico: '📈', label: '数据分析', perm: null },
@@ -24,6 +26,7 @@ const TITLES = {
   '#/orders': ['订单管理', '订单查询与明细'],
   '#/aftersales': ['售后管理', '申请、审核、执行与状态流转'],
   '#/approvals': ['审批中心', '待审批任务与决策'],
+  '#/tickets': ['工单管理', '客服工单：分配、处理、关闭'],
   '#/kb': ['知识库', '文档与检索'],
   '#/analytics': ['数据分析', '业务趋势与 Agent 运行指标'],
   '#/admin': ['系统管理', '用户、审计、规则配置'],
@@ -144,6 +147,7 @@ const PAGES = {
   '#/chat': renderChat,
   '#/orders': renderOrders,
   '#/aftersales': renderAftersales,
+  '#/tickets': renderTickets,
   '#/approvals': renderApprovals,
   '#/kb': renderKb,
   '#/analytics': renderAnalytics,
