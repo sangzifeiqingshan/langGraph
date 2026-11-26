@@ -1,0 +1,44 @@
+INFO:     Started server process [18344]
+INFO:     Waiting for application startup.
+{"ts": "2026-11-21T12:54:43.333030+00:00", "level": "INFO", "logger": "smartsvc.infra.tasks", "msg": "启动后台任务: reconcile(60s) / cleanup(3600s)"}
+{"ts": "2026-11-21T12:54:43.336028+00:00", "level": "INFO", "logger": "uvicorn.error", "msg": "Application startup complete."}
+{"ts": "2026-11-21T12:54:43.336028+00:00", "level": "INFO", "logger": "uvicorn.error", "msg": "Uvicorn running on http://127.0.0.1:8100 (Press CTRL+C to quit)", "color_message": "Uvicorn running on \u001b[1m%s://%s:%d\u001b[0m (Press CTRL+C to quit)"}
+{"ts": "2026-11-21T12:54:43.387516+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T12:59:43.394055+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T13:04:43.406792+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T13:09:43.439994+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T13:14:43.478258+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T13:19:43.490640+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T13:24:43.558547+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T13:29:43.593346+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T13:34:43.619212+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T13:39:43.668886+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T13:44:43.696988+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T13:49:43.708496+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T13:54:43.730143+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T13:59:43.750729+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T14:04:43.785527+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T14:09:43.803338+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T14:14:43.801185+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T14:19:43.829796+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T14:24:43.850979+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T14:29:43.855023+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T14:34:43.879176+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T14:39:43.907699+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T14:44:43.933359+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T14:49:43.965332+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T14:54:44.000527+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T14:59:44.025550+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T15:04:44.050082+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T15:09:44.063884+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T15:14:44.082429+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T15:19:44.092053+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T15:24:44.126265+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T15:29:44.157173+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T15:34:44.178368+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T15:39:44.197336+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T15:44:44.203196+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T15:49:44.242859+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T15:54:44.245552+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T15:59:44.281844+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}
+{"ts": "2026-11-21T16:04:44.311859+00:00", "level": "WARNING", "logger": "smartsvc.infra.tasks", "msg": "SLA 超时工单 1 张（audit action=sla.overdue）"}

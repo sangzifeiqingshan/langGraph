@@ -21,7 +21,10 @@ export async function renderChat(root) {
 
   /* 中：聊天 */
   const chatPanel = el('div', { class: 'card chat-box' }, [
-    el('h3', { style: 'font-size:14px; margin-bottom:10px' }, ['AI 对话']),
+    el('div', { style: 'display:flex; align-items:center; justify-content:space-between; margin-bottom:10px' }, [
+      el('h3', { style: 'font-size:14px; margin:0' }, ['AI 对话']),
+      el('button', { class: 'btn ghost sm', id: 'btnHuman' }, ['转人工']),
+    ]),
     el('div', { class: 'chat-scroll', id: 'chatScroll' }),
     el('div', { class: 'chat-input' }, [
       el('input', { id: 'chatMsg', placeholder: '输入消息，Enter 发送',
@@ -32,9 +35,27 @@ export async function renderChat(root) {
 
   root.append(convPanel, chatPanel);
 
+  // 转人工快捷入口（与输入"转人工"等价的确定性规则路径；创建工单由后端完成）
+  chatPanel.querySelector('#btnHuman').addEventListener('click', () => {
+    const input = chatPanel.querySelector('#chatMsg');
+    input.value = '转人工客服';
+    $('btnSend2').click();
+  });
+
   const scroll = chatPanel.querySelector('#chatScroll');
   const addBubble = (role, text) => {
     const b = el('div', { class: `bubble ${role}` }, [text]);
+    if (role === 'ai' && text) {
+      const copy = el('button', { class: 'btn ghost sm',
+                                  style: 'display:block; margin-top:6px; font-size:11px',
+                                  title: '复制本条回答' }, ['复制']);
+      copy.addEventListener('click', () => {
+        navigator.clipboard?.writeText(b.textContent.replace('复制', '')).then(
+          () => { copy.textContent = '已复制'; setTimeout(() => { copy.textContent = '复制'; }, 1500); },
+          () => {});
+      });
+      b.append(copy);
+    }
     scroll.append(b);
     scroll.scrollTop = scroll.scrollHeight;
     return b;

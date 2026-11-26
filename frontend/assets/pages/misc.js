@@ -1,5 +1,5 @@
 /* 审批中心 + 知识库 + 数据分析 + 系统管理 */
-import { api } from '../api.js';
+import { api, getMe } from '../api.js';
 import { el, dataTable, statusTag, confirmDialog, pageHeader, emptyState } from '../ui.js';
 import { lineChart, barChart, donutChart } from '../charts.js';
 
@@ -66,6 +66,50 @@ export async function renderKb(root) {
   ]);
   root.append(searchBox, el('div', { class: 'card' }, [listBox]));
 
+  /* 上传与管理面板（需 kb:manage 权限；接口真实：POST /kb/documents/upload） */
+  let canManage = false;
+  try { canManage = (getMe()?.permissions || []).includes('kb:manage'); } catch { /* 忽略 */ }
+  if (canManage) {
+    const uploadBox = el('div', { class: 'card', style: 'margin-bottom:14px' }, [
+      el('h3', { style: 'font-size:14px; margin-bottom:8px' }, ['上传文档']),
+      el('div', { style: 'color:var(--fg-faint); font-size:12px; margin-bottom:8px' },
+        ['支持 TXT / Markdown / PDF / DOCX，最大 5MB；解析后自动分块并（embedding 可用时）建立向量索引']),
+      el('div', { class: 'tools' }, [
+        el('input', { id: 'kbFile', type: 'file', accept: '.txt,.md,.pdf,.docx',
+                     style: 'font-size:12.5px' }),
+        el('input', { id: 'kbTitle', placeholder: '文档标题（可选）', style: 'width:180px' }),
+        el('button', { class: 'btn sm', id: 'kbUp' }, ['上传']),
+      ]),
+      el('div', { id: 'kbUpResult', style: 'font-size:12.5px; color:var(--fg-sub)' }),
+    ]);
+    root.append(uploadBox);
+    uploadBox.querySelector('#kbUp').addEventListener('click', async () => {
+      const input = uploadBox.querySelector('#kbFile');
+      const file = input.files?.[0];
+      const resBox = uploadBox.querySelector('#kbUpResult');
+      const btn = uploadBox.querySelector('#kbUp');
+      if (!file) { resBox.textContent = '请选择文件'; return; }
+      if (file.size > 5 * 1024 * 1024) { resBox.textContent = '超过 5MB 限制'; return; }
+      btn.disabled = true;
+      resBox.textContent = '上传解析中…';
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        if (uploadBox.querySelector('#kbTitle').value.trim())
+          fd.append('title', uploadBox.querySelector('#kbTitle').value.trim());
+        const token = localStorage.getItem('svc_token');
+        const resp = await fetch('/api/v1/kb/documents/upload', {
+          method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd });
+        const d = await resp.json();
+        if (!resp.ok) { resBox.textContent = '上传失败: ' + (d?.error?.message || resp.status); return; }
+        resBox.textContent = `✓ ${d.doc_no} · ${d.chunks} 个分块 · 索引 ${d.index_status}`;
+        input.value = '';
+        await loadDocs();
+      } catch (e) { resBox.textContent = '上传失败: ' + e.message; }
+      finally { btn.disabled = false; }
+    });
+  }
+
   async function loadDocs() {
     try {
       const d = await api.get('/kb/documents');
@@ -73,8 +117,25 @@ export async function renderKb(root) {
         { label: '文档号', key: 'doc_no' },
         { label: '标题', key: 'title' },
         { label: '分类', key: 'category' },
-        { label: '状态', render: () => statusTag('active') },
         { label: '分块数', key: 'chunk_count' },
+        ...(canManage ? [{ label: '操作', render: r => el('div', { class: 'tools' }, [
+          el('button', { class: 'btn ghost sm', onclick: async () => {
+            if (!await confirmDialog('停用文档', `停用 ${r.doc_no} 后检索不可见，确认？`, '停用')) return;
+            try { await api.post(`/kb/documents/${r.doc_no}/archive`, {}); await loadDocs(); }
+            catch (e) { alert(e.message); }
+          } }, ['停用']),
+          el('button', { class: 'btn ghost sm', onclick: async () => {
+            if (!await confirmDialog('删除文档', `永久删除 ${r.doc_no} 及其分块，确认？`, '删除')) return;
+            try { await api.delete(`/kb/documents/${r.doc_no}`); await loadDocs(); }
+            catch (e) { alert(e.message); }
+          } }, ['删除']),
+          el('button', { class: 'btn ghost sm', onclick: async () => {
+            try {
+              const d2 = await api.post(`/kb/documents/${r.doc_no}/reindex`, {});
+              alert(`重建完成: ${d2.index_status || ('indexed ' + (d2.indexed ?? ''))}`);
+            } catch (e) { alert(e.message); }
+          } }, ['重建索引']),
+        ]) }] : []),
       ], d.items));
     } catch (e) { listBox.replaceChildren(emptyState('加载失败: ' + e.message)); }
   }

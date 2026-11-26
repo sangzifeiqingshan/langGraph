@@ -13,7 +13,7 @@ services:
       SVC_SEED_DEMO: "1"                # 灌演示数据（幂等）
     env_file: [./backend/.env]
     volumes: ["smartsvc-data:/data"]
-    ports: ["18000:8000"]   # 宿主 8000 已被 portainer 占用，改用 18000
+    ports: ["18100:8000"]   # 宿主 8000 被 portainer 占用、18000 被 A2A 平台 API 占用，本工程改用 18100
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}

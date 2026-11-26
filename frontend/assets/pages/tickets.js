@@ -19,7 +19,24 @@ export async function renderTickets(root) {
     el('button', { class: 'btn sm', id: 'tkNew' }, ['+ 新建工单']),
   ]);
   const listBox = el('div', {});
-  root.append(el('div', { class: 'card' }, [filter, listBox]));
+  /* SLA 统计条（真实接口 GET /tickets/sla/stats；无权限时静默隐藏） */
+  const slaBar = el('div', { class: 'card', style: 'margin-bottom:14px' });
+  root.append(slaBar, el('div', { class: 'card' }, [filter, listBox]));
+  (async () => {
+    try {
+      const s = await api.get('/tickets/sla/stats');
+      slaBar.replaceChildren(el('div', { class: 'tools' }, [
+        el('span', { class: 'badge', style: s.overdue ? 'background:var(--err-weak); color:var(--err)' : '' },
+          [`已超时 ${s.overdue}`]),
+        el('span', { class: 'badge', style: 'background:var(--warn-weak); color:var(--warn)' },
+          [`即将超时 ${s.due_soon}`]),
+        el('span', { class: 'badge', style: 'background:var(--ok-weak); color:var(--ok)' },
+          [`已解决 ${s.resolved_total}`]),
+        el('span', { style: 'color:var(--fg-faint); font-size:12px' },
+          [s.overdue_tickets?.length ? '超时：' + s.overdue_tickets.join('、') : '当前无超时工单']),
+      ]));
+    } catch { slaBar.remove(); }   // customer 无 audit:read → 隐藏
+  })();
   let mine = 0;
 
   async function load() {

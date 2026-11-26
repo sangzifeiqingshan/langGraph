@@ -39,6 +39,7 @@ export const api = {
   get: (p) => request('GET', p),
   post: (p, d) => request('POST', p, d ?? {}),
   put: (p, d) => request('PUT', p, d ?? {}),
+  delete: (p) => request('DELETE', p),
 };
 
 /** SSE 流式对话；onEvent(event, data) 回调。支持 abort。 */

@@ -52,11 +52,11 @@ function currentHash() {
 function renderShell(activeHash) {
   const me = getMe();
   root.replaceChildren(el('div', { class: 'app' }, [
-    el('aside', { class: 'sidebar' }, [
+    el('aside', { class: 'sidebar', id: 'sidebar' }, [
       el('div', { class: 'brand' }, [
         el('div', { class: 'logo' }, ['E']), el('div', { class: 'name' }, ['SmartService']),
       ]),
-      el('nav', { class: 'nav' }, MENU.map(m => {
+      el('nav', { class: 'nav', id: 'nav' }, MENU.map(m => {
         if (m.perm && !me.permissions.includes(m.perm)) return null;
         return el('a', { href: m.hash, class: m.hash === activeHash ? 'active' : '' }, [
           el('span', { class: 'ico' }, [m.ico]), m.label,
@@ -71,6 +71,9 @@ function renderShell(activeHash) {
     ]),
     el('div', {}, [
       el('div', { class: 'topbar' }, [
+        el('button', { class: 'ibtn menu-toggle', title: '菜单',
+                       onclick: () => document.getElementById('sidebar')
+                         .classList.toggle('open') }, ['☰']),
         el('div', { class: 'title' }, [TITLES[activeHash]?.[0] || 'SmartService']),
         el('div', { class: 'spacer' }),
         el('button', { class: 'ibtn', title: '深浅色切换',
@@ -79,6 +82,10 @@ function renderShell(activeHash) {
       el('div', { class: 'content', id: 'content' }),
     ]),
   ]));
+  // 移动端：点击导航项后自动收起抽屉
+  document.querySelectorAll('#nav a').forEach(a =>
+    a.addEventListener('click', () => document.getElementById('sidebar')
+      ?.classList.remove('open')));
 }
 
 function toggleTheme() {

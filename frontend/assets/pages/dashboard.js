@@ -53,4 +53,28 @@ export async function renderDashboard(root) {
       : emptyState('暂无会话'),
   ]);
   root.append(chatCard);
+
+  /* SLA 与工单运营（真实接口 GET /tickets/sla/stats，需 audit:read） */
+  const slaRow = el('div', { class: 'grid cols-4', style: 'margin-top:14px' });
+  root.append(el('div', { class: 'card', style: 'margin-top:14px' }, [
+    el('h3', { style: 'font-size:14px; margin-bottom:10px' }, ['工单 SLA 运营']),
+    slaRow,
+    el('div', { id: 'slaEmpty', style: 'margin-top:8px' }),
+  ]));
+  const slaEmpty = root.querySelector('#slaEmpty');
+  try {
+    const s = await api.get('/tickets/sla/stats');
+    slaRow.replaceChildren(
+      statCard('超时工单', s.overdue, '已超 SLA 截止未关闭', s.overdue ? 'err' : 'ok'),
+      statCard('即将超时', s.due_soon, '2 小时内到期', s.due_soon ? 'warn' : 'ok'),
+      statCard('已解决工单', s.resolved_total, 'resolved 累计', 'ok'),
+      statCard('风险工单', s.overdue + s.due_soon, '超时+即将超时合计',
+               (s.overdue + s.due_soon) ? 'warn' : 'ok'),
+    );
+    if (s.overdue_tickets?.length)
+      slaEmpty.textContent = '超时工单：' + s.overdue_tickets.join('、');
+    else slaEmpty.textContent = '当前无超时工单';
+  } catch {
+    slaEmpty.textContent = 'SLA 统计需要客服权限（audit:read）';
+  }
 }
